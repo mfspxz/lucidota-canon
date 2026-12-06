@@ -5,6 +5,7 @@ pub mod bm25;
 pub mod cjson;
 pub mod context;
 pub mod deploy;
+pub mod lineage;
 pub mod organelle;
 pub mod store;
 pub mod time;

@@ -48,6 +48,36 @@ impl Canon {
         Ok(Canon { constitution, contracts, decisions, supersessions })
     }
 
+    /// Open the stores and verify the SIGNED LINEAGE (M07) under `vk`,
+    /// on top of [`Canon::open`]'s hash-chain verification: every
+    /// signed record of every kind must verify under `vk`, and every
+    /// supersession (in-record `supersedes` fields and the
+    /// supersessions kind) must name a record that exists in the
+    /// stores. Returns the opened view plus the lineage report —
+    /// unsigned records are counted, not hidden: a store mid-migration
+    /// reports its unsigned residue instead of claiming full lineage.
+    pub fn open_verified(
+        vk: &ed25519_dalek::VerifyingKey,
+    ) -> Result<(Canon, crate::lineage::LineageReport), StoreError> {
+        let canon = Self::open()?;
+        let mut ids = std::collections::BTreeSet::new();
+        for (_, entries) in store::KINDS.iter().map(|(k, _)| (*k, canon.entries(k))) {
+            for e in entries {
+                if let Some(id) = e.get("id").and_then(|v| v.as_str()) {
+                    ids.insert(id.to_string());
+                }
+            }
+        }
+        let mut report = crate::lineage::LineageReport::default();
+        for (kind, _) in store::KINDS {
+            let r = crate::lineage::verify_lineage(canon.entries(kind), vk, &ids)?;
+            report.verified_signed += r.verified_signed;
+            report.unsigned += r.unsigned;
+        }
+        crate::lineage::check_supersessions(&canon.supersessions, &ids)?;
+        Ok((canon, report))
+    }
+
     fn entries(&self, kind: &str) -> &[Map<String, Value>] {
         match kind {
             "constitution" => &self.constitution,

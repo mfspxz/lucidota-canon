@@ -137,7 +137,7 @@
      },
      {
       "file": "src/store.rs",
-      "line": 298,
+      "line": 319,
       "note": "verify_chain: fails on any hash/prev_hash mismatch (exit 3)"
      }
     ]
@@ -169,7 +169,7 @@
      },
      {
       "file": "src/store.rs",
-      "line": 228,
+      "line": 244,
       "note": "duplicate-id guard: no silent mutation"
      }
     ]
@@ -322,7 +322,7 @@
     "points": [
      {
       "file": "src/store.rs",
-      "line": 265,
+      "line": 281,
       "note": "append stamps actor on every record; anonymous mutation impossible"
      },
      {

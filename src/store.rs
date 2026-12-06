@@ -218,7 +218,23 @@ pub fn validate_new(kind: &str, e: &Map<String, Value>) -> Result<(), StoreError
 /// Append with exclusive lock, chain link, fsync. All-or-nothing.
 /// Rejects duplicate ids within the kind (C2: no silent mutation).
 /// Schema-2 validation runs before anything is written (fail-closed).
-pub fn append(kind: &str, mut e: Map<String, Value>) -> Result<(), StoreError> {
+pub fn append(kind: &str, e: Map<String, Value>) -> Result<(), StoreError> {
+    append_inner(kind, e, None)
+}
+
+/// Append a record AND sign it into the lineage (M07): the chained
+/// record — hash included — is signed with `key` and the `sig`/`key_id`
+/// system fields are written with it. Verification is
+/// lineage::verify_lineage (via api::Canon::open_verified).
+pub fn append_signed(
+    kind: &str,
+    e: Map<String, Value>,
+    key: &ed25519_dalek::SigningKey,
+) -> Result<(), StoreError> {
+    append_inner(kind, e, Some(key))
+}
+
+fn append_inner(kind: &str, mut e: Map<String, Value>, sign_key: Option<&ed25519_dalek::SigningKey>) -> Result<(), StoreError> {
     use fs2::FileExt;
     validate_new(kind, &e)?;
     let path = file_for(kind)?;
@@ -267,6 +283,11 @@ pub fn append(kind: &str, mut e: Map<String, Value>) -> Result<(), StoreError> {
         }
         let h = cjson::hash_record(&Value::Object(e.clone())).map_err(StoreError::Io)?;
         e.insert("hash".into(), Value::String(h));
+        if let Some(key) = sign_key {
+            let (sig, kid) = crate::lineage::sign_entry(key, &e)?;
+            e.insert("sig".into(), Value::String(sig));
+            e.insert("key_id".into(), Value::String(kid));
+        }
         let line = cjson::canonical(&Value::Object(e)).map_err(StoreError::Io)?;
         f.write_all(line.as_bytes()).map_err(|e| StoreError::Io(e.to_string()))?;
         f.write_all(b"\n").map_err(|e| StoreError::Io(e.to_string()))?;
@@ -311,6 +332,12 @@ pub fn verify_chain(kind: &str, entries: &[Map<String, Value>]) -> Result<usize,
         let mut no_hash = e.clone();
         let h = no_hash.remove("hash").and_then(|v| v.as_str().map(|s| s.to_string()))
             .ok_or_else(|| StoreError::Chain { file: fname.clone(), line: ln, msg: "missing hash".into() })?;
+        // Signature system fields (M07 lineage) are inserted AFTER the
+        // hash is computed — exactly like `hash` itself — so they are
+        // excluded from the rehash. Records without them (all pre-M07
+        // stores) are unaffected: removing absent fields is a no-op.
+        no_hash.remove("sig");
+        no_hash.remove("key_id");
         let recomputed = cjson::hash_record(&Value::Object(no_hash)).map_err(StoreError::Io)?;
         if recomputed != h {
             return Err(StoreError::Chain { file: fname.clone(), line: ln, msg: "hash mismatch".into() });
