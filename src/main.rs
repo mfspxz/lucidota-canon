@@ -699,14 +699,75 @@ fn cmd_audit() -> ExitCode {
     }
 }
 
+/// `canon call --op OP --input JSON` / `canon serve` — composition-root
+/// transports (night lane K, row 72). Both land on
+/// `canon::command::dispatch`; one JSON receipt envelope per command.
+fn cmd_call(args: &[String]) -> ExitCode {
+    let mut op: Option<String> = None;
+    let mut input: Option<String> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--op" if i + 1 < args.len() => {
+                op = Some(args[i + 1].clone());
+                i += 2;
+            }
+            "--input" if i + 1 < args.len() => {
+                input = Some(args[i + 1].clone());
+                i += 2;
+            }
+            other => {
+                eprintln!("canon call: unknown argument {other} (want --op OP --input JSON)");
+                return ExitCode::from(2);
+            }
+        }
+    }
+    let (Some(op), Some(input)) = (op, input) else {
+        eprintln!("usage: canon call --op OP --input JSON");
+        return ExitCode::from(2);
+    };
+    let input: Value = match serde_json::from_str(&input) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("canon call: --input is not JSON: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let resp = canon::command::dispatch(&op, &input);
+    println!("{}", serde_json::to_string(&resp).expect("response serializes"));
+    if resp["ok"] == json!(true) {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+fn cmd_serve() -> ExitCode {
+    use std::io::{BufRead, Write};
+    let stdin = std::io::stdin();
+    let mut out = std::io::stdout().lock();
+    for line in stdin.lock().lines() {
+        let Ok(line) = line else { break };
+        if line.trim().is_empty() {
+            continue;
+        }
+        let resp = canon::command::dispatch_line(&line);
+        let _ = writeln!(out, "{}", serde_json::to_string(&resp).expect("response serializes"));
+        let _ = out.flush();
+    }
+    ExitCode::SUCCESS
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
-        eprintln!("usage: canon add-principle|add-contract|add-decision|supersede|search|context|audit|snapshot|deploy-identity|verify-deployment k=v...");
+        eprintln!("usage: canon add-principle|add-contract|add-decision|supersede|search|context|audit|snapshot|deploy-identity|verify-deployment|call|serve k=v...");
         return ExitCode::from(2);
     }
     let cmd = args[0].as_str();
     match cmd {
+        "call" => cmd_call(&args[1..]),
+        "serve" => cmd_serve(),
         "search" => {
             let q = args.get(1).cloned().unwrap_or_default();
             cmd_search(&q)

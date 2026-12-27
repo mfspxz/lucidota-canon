@@ -2,6 +2,7 @@
 //! Binary entry point is src/main.rs; integration tests link here.
 pub mod api;
 pub mod bm25;
+pub mod command;
 pub mod cjson;
 pub mod context;
 pub mod deploy;
