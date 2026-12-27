@@ -1,5 +1,6 @@
-//! Production composition root for canon row 72 (hash-chained
-//! normative store; nim296 wire/production-E2E tranche, night lane K).
+//! Production composition root for canon rows 72-75 (hash-chained
+//! normative store, context receipt, signed deployment identity,
+//! canon organelle; nim296 wire/production-E2E, night lanes K+L).
 //!
 //! One dispatch, two transports: `canon call --op OP --input JSON`
 //! (argv) and `canon serve` (stdin JSONL) both land here. Store
@@ -17,6 +18,7 @@
 use crate::api::Canon;
 use crate::cjson;
 use crate::store;
+use crate::{context, deploy, organelle};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 
@@ -99,6 +101,90 @@ fn run_op(op: &str, input: &Value) -> Result<(Value, Value), String> {
                 None => json!({"found": false, "id": id}),
             };
             Ok((output.clone(), output))
+        }
+        // Row 73: deterministic engineering context receipt over the
+        // same store. The receipt hash is the stable identity; the
+        // body rides in the output for the caller to file.
+        "context.build" => {
+            let project = str_field(input, "project")?;
+            if project.trim().is_empty() {
+                return Err("input.project must not be empty".into());
+            }
+            let receipt = context::build(project).map_err(|e| e.to_string())?;
+            let output = json!({"project": project, "hash": receipt.hash,
+                                "body": receipt.body});
+            let stable = json!({"project": project, "hash": receipt.hash});
+            Ok((output, stable))
+        }
+        // Row 74: signed deployment identity. Issuance takes an
+        // operator-supplied key file (same seam as the
+        // `deploy-identity` CLI; no key is generated, stored, or
+        // defaulted here, and every manifest keeps the module's
+        // TEST-KEY stamp — production custody stays Zack-gated).
+        // The stable projection drops the manifest itself: it
+        // carries issued_at/binary hash, so two transports issuing
+        // the same command legitimately differ there; key_id +
+        // heads + snapshot hash are the stable identity.
+        "deploy.issue" => {
+            let operator_name = str_field(input, "operator_name")?;
+            let key_file = str_field(input, "key_file")?;
+            let key = deploy::load_signing_key(key_file)?;
+            let manifest = deploy::issue_manifest(operator_name, &key)?;
+            let parsed: Value = serde_json::from_str(&manifest)
+                .map_err(|e| format!("issued manifest not JSON: {e}"))?;
+            let stable = json!({
+                "operator_name": operator_name,
+                "key_id": parsed["key_id"],
+                "key_class": parsed["key_class"],
+                "canon_heads": parsed["canon_heads"],
+                "snapshot_hash": parsed["snapshot_hash"],
+            });
+            Ok((json!({"manifest": manifest}), stable))
+        }
+        // Verification verdict is data, not dispatch failure:
+        // MATCH / MISMATCH / UNKNOWN (tampered or unattributable).
+        "deploy.verify" => {
+            let manifest = str_field(input, "manifest")?;
+            let report = deploy::verify_manifest(manifest);
+            let verdict = match report.verdict {
+                deploy::Verdict::Match => "MATCH",
+                deploy::Verdict::Mismatch => "MISMATCH",
+                deploy::Verdict::Unknown => "UNKNOWN",
+            };
+            let output = json!({"verdict": verdict, "detail": report.detail});
+            Ok((output.clone(), output))
+        }
+        // Row 75: the canon organelle (`ca`) registered on a real
+        // host and invoked through the host pipeline — receipts
+        // chain in-process and the count is returned. No
+        // capabilities are claimed: the context carries none, so
+        // the gated `add` op denies here exactly as it would for
+        // any ungranted caller (writes go through store.append's
+        // fail-closed path or a grant-holding host composition).
+        "organelle.call" => {
+            let organelle_op = str_field(input, "op")?;
+            let organelle_input = input.get("input").cloned().unwrap_or_else(|| json!({}));
+            let host = organelle_host::Host::new();
+            host.register(organelle::organelle())
+                .map_err(|errs| format!("register canon organelle: {errs:?}"))?;
+            let ctx = organelle_host::CallContext::new("canon-command", vec![]);
+            let result = host
+                .call(&ctx, "ca", organelle_op, organelle_input)
+                .map_err(|e| e.to_string())?;
+            let chain = host
+                .verify_chain()
+                .map_err(|e| format!("receipt chain: {e}"))?;
+            let mut stable_output = result.output.clone();
+            if let Some(obj) = stable_output.as_object_mut() {
+                obj.remove("generated_at");
+            }
+            let output = json!({"codon": "ca", "op": organelle_op,
+                                "output": result.output,
+                                "receipt_chain": chain});
+            let stable = json!({"codon": "ca", "op": organelle_op,
+                                "output": stable_output,
+                                "receipt_chain": chain});
+            Ok((output, stable))
         }
         other => Err(format!("unknown op {other:?}")),
     }
