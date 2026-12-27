@@ -38,7 +38,7 @@ pub const ANCHORS: &[(&str, &str, u32, &str)] = &[
         "PL state UNKNOWN, not assumed",
     ),
     ("INV-05", "src/store.rs", 67, "pub fn read_strict"),
-    ("INV-05", "src/store.rs", 319, "pub fn verify_chain"),
+    ("INV-05", "src/store.rs", 336, "pub fn verify_chain"),
     ("INV-06", "src/store.rs", 221, "pub fn append"),
     ("INV-06", "src/main.rs", 705, "usage: canon"),
     ("INV-06", "src/store.rs", 244, "duplicate-id guard"),
@@ -56,7 +56,7 @@ pub const ANCHORS: &[(&str, &str, u32, &str)] = &[
         "fn receipt_deterministic_given_inputs",
     ),
     ("INV-11", "Cargo.toml", 9, "sha2"),
-    ("INV-12", "src/store.rs", 281, "actor"),
+    ("INV-12", "src/store.rs", 298, "actor"),
     (
         "INV-12",
         "src/main.rs",

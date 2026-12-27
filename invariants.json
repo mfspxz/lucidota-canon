@@ -137,7 +137,7 @@
      },
      {
       "file": "src/store.rs",
-      "line": 319,
+      "line": 336,
       "note": "verify_chain: fails on any hash/prev_hash mismatch (exit 3)"
      }
     ]
@@ -322,7 +322,7 @@
     "points": [
      {
       "file": "src/store.rs",
-      "line": 281,
+      "line": 298,
       "note": "append stamps actor on every record; anonymous mutation impossible"
      },
      {
