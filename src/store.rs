@@ -241,8 +241,9 @@ fn append_inner(kind: &str, mut e: Map<String, Value>, sign_key: Option<&ed25519
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| StoreError::Io(e.to_string()))?;
     }
-    // duplicate-id guard (read before lock; re-checked under lock below is
-    // overkill for single-writer canon — lock serializes writers anyway)
+    // duplicate-id guard: fast pre-check before the lock, re-checked under
+    // the lock below (the pre-check alone races: two concurrent appends of
+    // the same id could both pass it before either takes the lock)
     if let Some(id) = e.get("id").and_then(|v| v.as_str()) {
         let existing = read_strict(kind)?;
         if existing.iter().any(|r| r.get("id").and_then(|v| v.as_str()) == Some(id)) {
@@ -257,6 +258,22 @@ fn append_inner(kind: &str, mut e: Map<String, Value>, sign_key: Option<&ed25519
     f.lock_exclusive().map_err(|e| StoreError::Io(format!("lock: {}", e)))?;
     let result = (|| -> Result<(), StoreError> {
         let text = fs::read_to_string(&path).map_err(|e| StoreError::Io(e.to_string()))?;
+        if let Some(id) = e.get("id").and_then(|v| v.as_str()) {
+            for line in text.lines() {
+                let t = line.trim();
+                if t.is_empty() {
+                    continue;
+                }
+                if let Ok(v) = serde_json::from_str::<Value>(t) {
+                    if v.get("id").and_then(|x| x.as_str()) == Some(id) {
+                        return Err(StoreError::Semantic(format!(
+                            "{}: id {:?} already recorded — supersede it, do not mutate",
+                            kind, id
+                        )));
+                    }
+                }
+            }
+        }
         let mut prev = GENESIS.to_string();
         let mut count = 0;
         for line in text.lines() {
