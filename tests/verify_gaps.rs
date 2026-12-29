@@ -118,6 +118,8 @@ const FROZEN_COMMANDS: &[&str] = &[
     "snapshot",
     "deploy-identity",
     "verify-deployment",
+    "call", // night lane K composition root transport
+    "serve",
 ];
 
 // --- V-01: search-no-match marker -------------------------------------------

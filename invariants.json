@@ -19,12 +19,12 @@
     "points": [
      {
       "file": "src/main.rs",
-      "line": 705,
+      "line": 764,
       "note": "CLI command list: no command writes a verification verdict"
      },
      {
       "file": "src/main.rs",
-      "line": 725,
+      "line": 786,
       "note": "command dispatch: same closed set"
      },
      {
@@ -164,7 +164,7 @@
      },
      {
       "file": "src/main.rs",
-      "line": 705,
+      "line": 764,
       "note": "CLI surface: no update/delete command exists"
      },
      {
@@ -272,7 +272,7 @@
      },
      {
       "file": "src/main.rs",
-      "line": 705,
+      "line": 764,
       "note": "canon side (negative): no declare-shipped command exists"
      }
     ],

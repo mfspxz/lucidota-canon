@@ -18,8 +18,8 @@ use std::path::Path;
 /// the cited line). Anchors verified against the tree at write time; drift
 /// fails the build.
 pub const ANCHORS: &[(&str, &str, u32, &str)] = &[
-    ("INV-01", "src/main.rs", 705, "usage: canon"),
-    ("INV-01", "src/main.rs", 725, "\"context\" | \"audit\""),
+    ("INV-01", "src/main.rs", 764, "usage: canon"),
+    ("INV-01", "src/main.rs", 786, "\"context\" | \"audit\""),
     ("INV-01", "src/store.rs", 134, "pub fn allowed_fields"),
     ("INV-02", "src/main.rs", 462, "NO ACTIVE DECISION FOUND"),
     (
@@ -40,7 +40,7 @@ pub const ANCHORS: &[(&str, &str, u32, &str)] = &[
     ("INV-05", "src/store.rs", 67, "pub fn read_strict"),
     ("INV-05", "src/store.rs", 336, "pub fn verify_chain"),
     ("INV-06", "src/store.rs", 221, "pub fn append"),
-    ("INV-06", "src/main.rs", 705, "usage: canon"),
+    ("INV-06", "src/main.rs", 764, "usage: canon"),
     ("INV-06", "src/store.rs", 244, "duplicate-id guard"),
     ("INV-07", "src/main.rs", 371, "fn cmd_supersede"),
     ("INV-07", "src/main.rs", 386, "both endpoints must exist"),
@@ -48,7 +48,7 @@ pub const ANCHORS: &[(&str, &str, u32, &str)] = &[
     ("INV-08", "src/context.rs", 162, "working_tree:"),
     ("INV-09", "src/store.rs", 134, "pub fn allowed_fields"),
     ("INV-10", "src/store.rs", 134, "pub fn allowed_fields"),
-    ("INV-10", "src/main.rs", 705, "usage: canon"),
+    ("INV-10", "src/main.rs", 764, "usage: canon"),
     (
         "INV-11",
         "src/context.rs",
